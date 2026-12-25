@@ -128,12 +128,15 @@ class MzMLLoader:
         fp_str = str(filepath)
         try:
             print(f"[PID:{os.getpid()} TID:{threading.get_ident()}] Reading {filename} with MzMLFile (this may take a while)...")
-            self.state.exp = MSExperiment()
-            MzMLFile().load(fp_str, self.state.exp)
-            print(f"[PID:{os.getpid()} TID:{threading.get_ident()}] Loaded {len(self.state.exp)} spectra from {filename}")
-            if len(self.state.exp) == 0:
+            # Load into a temporary experiment so a failed or empty file does not
+            # replace the experiment that is already shown.
+            exp = MSExperiment()
+            MzMLFile().load(fp_str, exp)
+            print(f"[PID:{os.getpid()} TID:{threading.get_ident()}] Loaded {len(exp)} spectra from {filename}")
+            if len(exp) == 0:
                 self.state.last_load_error = f"The file '{filename}' was parsed but contains no spectra."
                 return False
+            self.state.exp = exp
             return True
         except Exception as e:
             import traceback as _tb
