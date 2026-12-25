@@ -44,6 +44,58 @@ class TestMzMLLoader:
         result = loader.parse("/nonexistent/path/file.mzML")
         assert result is False
 
+    def test_failed_parse_keeps_loaded_experiment(self, tmp_path):
+        """A failed parse must leave the experiment that is already loaded."""
+        assert BSA_MZML.exists(), f"Test file not found: {BSA_MZML}"
+        state = ViewerState()
+        loader = MzMLLoader(state)
+        assert loader.load_sync(str(BSA_MZML)) is True
+        loaded = state.exp
+        n_spectra = len(loaded)
+        n_rows = len(state.spectrum_data)
+        current = state.current_file
+
+        bad = tmp_path / "bad.mzML"
+        bad.write_text("this is not mzML\n")
+        assert loader.parse(str(bad)) is False
+        assert state.exp is loaded
+        assert len(state.exp) == n_spectra
+        assert len(state.spectrum_data) == n_rows
+        assert state.current_file == current
+
+        assert loader.parse("/nonexistent/path/file.mzML") is False
+        assert state.exp is loaded
+        assert len(state.exp) == n_spectra
+
+    def test_empty_mzml_keeps_loaded_experiment(self, tmp_path):
+        """An mzML with no spectra must not replace the loaded experiment."""
+        from pyopenms import MSExperiment, MzMLFile
+
+        assert BSA_MZML.exists(), f"Test file not found: {BSA_MZML}"
+        state = ViewerState()
+        loader = MzMLLoader(state)
+        assert loader.load_sync(str(BSA_MZML)) is True
+        loaded = state.exp
+        n_spectra = len(loaded)
+
+        empty = tmp_path / "empty.mzML"
+        MzMLFile().store(str(empty), MSExperiment())
+        assert loader.parse(str(empty)) is False
+        assert state.exp is loaded
+        assert len(state.exp) == n_spectra
+
+    def test_successful_parse_replaces_loaded_experiment(self):
+        """A later successful parse still replaces the loaded experiment."""
+        assert BSA_MZML.exists(), f"Test file not found: {BSA_MZML}"
+        assert IMS_MZML.exists(), f"Test file not found: {IMS_MZML}"
+        state = ViewerState()
+        loader = MzMLLoader(state)
+        assert loader.load_sync(str(BSA_MZML)) is True
+        first = state.exp
+        assert loader.parse(str(IMS_MZML)) is True
+        assert state.exp is not first
+        assert len(state.exp) > 0
+
     def test_load_mzml_sync(self):
         """Test full synchronous mzML loading."""
         assert BSA_MZML.exists(), f"Test file not found: {BSA_MZML}"
